@@ -166,20 +166,41 @@ enum AIService {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(AISettings.apiKey)", forHTTPHeaderField: "Authorization")
         request.timeoutInterval = 60
-        let body: [String: Any] = [
-            "model": AISettings.model,
-            "messages": [["role": "user", "content": prompt]],
-            "temperature": 0.2,
-        ]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else {
-            let detail = String(data: data, encoding: .utf8) ?? ""
-            throw NSError(domain: "AI", code: status,
-                          userInfo: [NSLocalizedDescriptionKey: "AI 接口返回 \(status)：\(String(detail.prefix(300)))"])
+        // 503/429 是服务商繁忙，自动重试并换备用模型
+        var models = [AISettings.model]
+        if AISettings.provider == .gemini {
+            for fallback in ["gemini-3.6-flash", "gemini-3.5-flash"] where !models.contains(fallback) {
+                models.append(fallback)
+            }
         }
-        let decoded = try JSONDecoder().decode(ChatResponse.self, from: data)
-        return decoded.choices.first?.message.content.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        var lastError: Error?
+        for (attempt, model) in models.enumerated() {
+            if attempt > 0 { try? await Task.sleep(nanoseconds: 1_500_000_000) }
+            let body: [String: Any] = [
+                "model": model,
+                "messages": [["role": "user", "content": prompt]],
+                "temperature": 0.2,
+            ]
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if status == 200 {
+                    let decoded = try JSONDecoder().decode(ChatResponse.self, from: data)
+                    return decoded.choices.first?.message.content
+                        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                }
+                let detail = String(data: data, encoding: .utf8) ?? ""
+                lastError = NSError(domain: "AI", code: status,
+                    userInfo: [NSLocalizedDescriptionKey: status == 503 || status == 429
+                        ? "AI 服务繁忙（\(status)），已自动重试仍失败，过一会儿再试，或在设置里换智谱 GLM"
+                        : "AI 接口返回 \(status)：\(String(detail.prefix(300)))"])
+                if status != 503 && status != 429 && status != 404 { break }
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError ?? NSError(domain: "AI", code: 0,
+            userInfo: [NSLocalizedDescriptionKey: "AI 请求失败"])
     }
 }
