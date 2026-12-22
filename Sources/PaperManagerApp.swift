@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 @main
 struct PaperManagerApp: App {
@@ -6,5 +7,6 @@ struct PaperManagerApp: App {
         WindowGroup {
             ContentView()
         }
+        .modelContainer(for: PaperItem.self)
     }
 }
