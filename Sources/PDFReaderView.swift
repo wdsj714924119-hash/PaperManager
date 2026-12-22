@@ -64,13 +64,7 @@ struct PDFKitView {
         view.autoScales = true
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
-        if let document = PDFDocument(url: fileURL) {
-            view.document = document
-            if initialPage > 0, initialPage < document.pageCount,
-               let page = document.page(at: initialPage) {
-                view.go(to: page)
-            }
-        }
+        loadDocument(into: view)
         context.coordinator.pdfView = view
         NotificationCenter.default.addObserver(
             context.coordinator, selector: #selector(Coordinator.selectionChanged),
@@ -81,8 +75,26 @@ struct PDFKitView {
         return view
     }
 
+    func loadDocument(into view: PDFView) {
+        guard let document = PDFDocument(url: fileURL) else { return }
+        view.document = document
+        view.autoScales = true
+        // 等视图完成布局再跳页，否则 macOS 上可能只剩灰色空白
+        DispatchQueue.main.async {
+            view.autoScales = true
+            if initialPage > 0, initialPage < document.pageCount,
+               let page = document.page(at: initialPage) {
+                view.go(to: page)
+            }
+            view.needsDisplay = true
+        }
+    }
+
     func updatePDFView(_ view: PDFView, context: Context) {
         context.coordinator.parent = self
+        if view.document == nil {
+            loadDocument(into: view)
+        }
         context.coordinator.applyHighlightIfNeeded()
     }
 }
@@ -112,7 +124,7 @@ struct ReaderView: View {
 
     var body: some View {
         Group {
-            if let url = paper.fileURL {
+            if let url = paper.fileURL, FileManager.default.fileExists(atPath: url.path) {
                 PDFKitView(
                     fileURL: url,
                     initialPage: paper.lastPage,
@@ -123,9 +135,10 @@ struct ReaderView: View {
                     },
                     highlightRequest: highlightRequest
                 )
+                .id(paper.uuid)
             } else {
                 ContentUnavailableView("没有 PDF 文件", systemImage: "doc.questionmark",
-                                       description: Text("这篇只有元数据，去「发现」里重新入库下载，或手动导入 PDF"))
+                                       description: Text("PDF 文件不在存储位置了（\(paper.fileURL?.path ?? "无路径")）。如果刚换过存储文件夹，去设置里点迁移；或重新导入这篇"))
             }
         }
         .navigationTitle(paper.title)
