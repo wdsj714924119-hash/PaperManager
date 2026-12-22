@@ -107,6 +107,8 @@ struct ReaderView: View {
     @State private var highlightRequest = 0
     @State private var currentPage = 0
     @State private var showAITranslation = false
+    @State private var showReflow = false
+    @State private var showAIChat = false
 
     var body: some View {
         Group {
@@ -131,6 +133,16 @@ struct ReaderView: View {
             ToolbarItem {
                 Text(paper.pageCount > 0 ? "\(currentPage + 1) / \(paper.pageCount)" : "")
                     .foregroundStyle(.secondary)
+            }
+            ToolbarItem {
+                Button { showReflow = true } label: {
+                    Label("重排", systemImage: "text.justify.left")
+                }
+            }
+            ToolbarItem {
+                Button { showAIChat = true } label: {
+                    Label("AI 问答", systemImage: "bubble.left.and.text.bubble.right")
+                }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -166,6 +178,12 @@ struct ReaderView: View {
         .paperTranslation(isPresented: $showTranslation, text: selectedText)
         .sheet(isPresented: $showAITranslation) {
             AITranslationView(sourceText: selectedText)
+        }
+        .sheet(isPresented: $showReflow) {
+            ReflowView(paper: paper)
+        }
+        .sheet(isPresented: $showAIChat) {
+            AIChatView(paper: paper)
         }
         .onAppear { currentPage = paper.lastPage }
     }
