@@ -86,7 +86,9 @@ struct PDFKitView {
                let page = document.page(at: initialPage) {
                 view.go(to: page)
             }
+            #if os(macOS)
             view.needsDisplay = true
+            #endif
         }
     }
 
