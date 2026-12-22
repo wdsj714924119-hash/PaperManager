@@ -53,6 +53,7 @@ jobs:
           mkdir -p dist Payload
           cp -R "build/ios/Build/Products/Release-iphoneos/PaperManager.app" Payload/
           zip -r "dist/PaperManager-unsigned.ipa" Payload
+          codesign --force --deep --sign - "build/mac/Build/Products/Release/PaperManager.app"
           ditto -c -k --keepParent "build/mac/Build/Products/Release/PaperManager.app" "dist/PaperManager-macOS.zip"
           ls -lh dist
 
