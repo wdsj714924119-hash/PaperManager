@@ -6,12 +6,14 @@ enum AppSection: String, CaseIterable, Identifiable {
     case library = "文库"
     case discover = "发现"
     case graph = "图谱"
+    case settings = "设置"
     var id: String { rawValue }
     var icon: String {
         switch self {
         case .library: return "books.vertical"
         case .discover: return "sparkles"
         case .graph: return "point.3.connected.trianglepath.dotted"
+        case .settings: return "gearshape"
         }
     }
 }
@@ -34,6 +36,8 @@ struct ContentView: View {
                 DiscoverView()
             case .graph:
                 GraphView()
+            case .settings:
+                SettingsView()
             }
         } detail: {
             if section == .library, let selectedPaper {
