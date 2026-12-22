@@ -114,6 +114,44 @@ enum AIService {
         return try await chat(prompt: prompt)
     }
 
+    /// 逐段翻译：一次翻多段，用编号分隔返回
+    static func translateParagraphs(_ paragraphs: [String]) async throws -> [String] {
+        let numbered = paragraphs.enumerated()
+            .map { "<<<\($0.offset + 1)>>>\n\($0.element)" }
+            .joined(separator: "\n\n")
+        let prompt = """
+        你是学术论文翻译助手。把下面每一段英文翻译成简体中文，术语准确，公式符号变量名保持原样。
+        输出格式严格与输入一致：每段译文前保留 <<<编号>>> 标记，段与段之间空一行，只输出译文，不要解释。
+        \(numbered)
+        """
+        let reply = try await chat(prompt: prompt)
+        var results = Array(repeating: "", count: paragraphs.count)
+        var currentIndex: Int?
+        var buffer: [String] = []
+        func flush() {
+            if let index = currentIndex, index >= 1, index <= results.count {
+                results[index - 1] = buffer.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            buffer = []
+        }
+        for line in reply.components(separatedBy: .newlines) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("<<<"), trimmed.hasSuffix(">>>"),
+               let number = Int(trimmed.dropFirst(3).dropLast(3)) {
+                flush()
+                currentIndex = number
+            } else {
+                buffer.append(line)
+            }
+        }
+        flush()
+        // 解析失败的段落单独补翻
+        for index in results.indices where results[index].isEmpty {
+            results[index] = (try? await translate(paragraphs[index])) ?? "（翻译失败，点翻译本页重试）"
+        }
+        return results
+    }
+
     static func chat(prompt: String) async throws -> String {
         guard AISettings.isConfigured else {
             throw NSError(domain: "AI", code: 1,
