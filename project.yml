@@ -1,0 +1,50 @@
+name: PaperManager
+options:
+  bundleIdPrefix: com.noel
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+targets:
+  PaperManager-iOS:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_NAME: PaperManager
+        PRODUCT_BUNDLE_IDENTIFIER: com.noel.papermanager
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchStoryboardName: ""
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+  PaperManager-macOS:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_NAME: PaperManager
+        PRODUCT_BUNDLE_IDENTIFIER: com.noel.papermanager
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSSupportsAutomaticTermination: YES
+        INFOPLIST_KEY_NSSupportsSuddenTermination: YES
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+schemes:
+  PaperManager-iOS:
+    build:
+      targets:
+        PaperManager-iOS: all
+  PaperManager-macOS:
+    build:
+      targets:
+        PaperManager-macOS: all
