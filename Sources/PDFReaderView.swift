@@ -106,6 +106,7 @@ struct ReaderView: View {
     @State private var showTranslation = false
     @State private var highlightRequest = 0
     @State private var currentPage = 0
+    @State private var showAITranslation = false
 
     var body: some View {
         Group {
@@ -140,11 +141,17 @@ struct ReaderView: View {
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
-                        showTranslation = true
+                        showAITranslation = true
                     } label: {
-                        Label("翻译", systemImage: "character.bubble")
+                        Label("AI 翻译", systemImage: "sparkles")
                     }
                     .buttonStyle(.borderedProminent)
+                    Button {
+                        showTranslation = true
+                    } label: {
+                        Label("系统翻译", systemImage: "character.bubble")
+                    }
+                    .buttonStyle(.bordered)
                     Button {
                         highlightRequest += 1
                     } label: {
@@ -157,6 +164,55 @@ struct ReaderView: View {
             }
         }
         .paperTranslation(isPresented: $showTranslation, text: selectedText)
+        .sheet(isPresented: $showAITranslation) {
+            AITranslationView(sourceText: selectedText)
+        }
         .onAppear { currentPage = paper.lastPage }
+    }
+}
+
+
+struct AITranslationView: View {
+    let sourceText: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var result = ""
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("原文").font(.headline)
+                    Text(sourceText).textSelection(.enabled)
+                    Divider()
+                    Text("AI 译文").font(.headline)
+                    if isLoading {
+                        HStack { ProgressView(); Text("翻译中…").foregroundStyle(.secondary) }
+                    } else if let errorMessage {
+                        Text(errorMessage).foregroundStyle(.red)
+                    } else {
+                        Text(result).textSelection(.enabled)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+            }
+            .navigationTitle("AI 翻译")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+        .frame(minWidth: 380, minHeight: 420)
+        .task {
+            do {
+                result = try await AIService.translate(sourceText)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            isLoading = false
+        }
     }
 }
