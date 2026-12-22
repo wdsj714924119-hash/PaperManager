@@ -17,11 +17,14 @@ struct ArxivPaper: Identifiable, Hashable {
 }
 
 enum ArxivService {
-    static func search(keyword: String, maxResults: Int = 30) async throws -> [ArxivPaper] {
+    static func search(keyword: String, latestFirst: Bool, maxResults: Int = 30) async throws -> [ArxivPaper] {
+        // 精确短语在 arXiv 上经常 0 结果（如 sparse low-rank matrix recovery），改成逐词 AND
+        let words = keyword.split(separator: " ").map(String.init).filter { !$0.isEmpty }
+        let query = words.map { "all:\($0)" }.joined(separator: " AND ")
         var components = URLComponents(string: "https://export.arxiv.org/api/query")!
         components.queryItems = [
-            URLQueryItem(name: "search_query", value: "all:\"\(keyword)\""),
-            URLQueryItem(name: "sortBy", value: "submittedDate"),
+            URLQueryItem(name: "search_query", value: query.isEmpty ? "all:paper" : query),
+            URLQueryItem(name: "sortBy", value: latestFirst ? "submittedDate" : "relevance"),
             URLQueryItem(name: "sortOrder", value: "descending"),
             URLQueryItem(name: "max_results", value: String(maxResults)),
         ]
@@ -106,6 +109,7 @@ struct DiscoverView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var importingID: String?
+    @State private var latestFirst = false
 
     private let quickKeywords = [
         "sparse low-rank matrix recovery",
@@ -132,6 +136,21 @@ struct DiscoverView: View {
                 .padding(.vertical, 8)
             }
             Divider()
+            HStack {
+                Picker("排序", selection: $latestFirst) {
+                    Text("最相关").tag(false)
+                    Text("最新").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 220)
+                Spacer()
+                if !results.isEmpty {
+                    Text("\(results.count) 篇").foregroundStyle(.secondary).font(.subheadline)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 6)
+            .onChange(of: latestFirst) { Task { await load() } }
             if isLoading {
                 Spacer()
                 ProgressView("正在拉 arXiv 最新论文…")
@@ -141,7 +160,7 @@ struct DiscoverView: View {
                                        description: Text(errorMessage))
             } else if results.isEmpty {
                 ContentUnavailableView("最新论文", systemImage: "sparkles",
-                                       description: Text("输入关键词或点上面的方向，按提交时间从新到旧列出 arXiv 论文"))
+                                       description: Text("输入关键词或点上面的方向搜索 arXiv；搜不到就换短一点的词，如 low-rank recovery"))
             } else {
                 List(results) { paper in
                     VStack(alignment: .leading, spacing: 6) {
@@ -187,7 +206,7 @@ struct DiscoverView: View {
         isLoading = true
         errorMessage = nil
         do {
-            results = try await ArxivService.search(keyword: keyword)
+            results = try await ArxivService.search(keyword: keyword, latestFirst: latestFirst)
         } catch {
             errorMessage = error.localizedDescription
         }
